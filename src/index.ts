@@ -3,15 +3,12 @@ import type { IRequest } from 'itty-router'
 import { Router, error, text } from 'itty-router'
 import { type Rgb, flattenPng } from './png'
 import { PsnAuthError, PsnService } from './psn/service'
-import { usageAlerts } from './usage'
 
 export interface Env {
   TOKEN_STORE?: KVNamespace
   PROFILES_CACHE?: KVNamespace
   ADMIN_TOKEN?: string
   WEBHOOK_URL?: string
-  CF_ACCOUNT_ID?: string
-  CF_API_TOKEN?: string
 }
 
 // Avatars are served by PSN's resource hosts, so only those can be resized.
@@ -36,9 +33,8 @@ const RENEWAL_STEPS =
   'Sign in to playstation.com with the burner account in your own browser, copy `npsso` from https://ca.account.sony.com/api/v1/ssocookie and run `npm run post-npsso -- <worker URL>`. ' +
   'Full routine: https://github.com/LucLeto/PsnAPI-Workers#renewal-routine-every-60-days'
 
-// Must match the token refresh and usage check's cron in wrangler.toml. Any
-// other cron runs the daily renewal, so that one keeps working if its time is
-// changed.
+// Must match the token refresh's cron in wrangler.toml. Any other cron runs
+// the daily renewal, so that one keeps working if its time is changed.
 const QUARTER_HOUR_CRON = '*/15 * * * *'
 
 // Single failed refreshes happen when Sony's edge refuses a request, so only
@@ -76,10 +72,7 @@ export default {
   ): void {
     ctx.waitUntil(
       controller.cron === QUARTER_HOUR_CRON
-        ? Promise.all([
-            handleTokenRefresh(env),
-            handleUsageCheck(env, new Date(controller.scheduledTime)),
-          ])
+        ? handleTokenRefresh(env)
         : handleScheduled(env),
     )
   },
@@ -356,12 +349,6 @@ async function handleTokenRefresh(env: Env) {
 
   if (failures >= REFRESH_FAILURE_ALERT_AFTER) {
     await sendWebhook(env, 'The PSN token refresh works again.')
-  }
-}
-
-async function handleUsageCheck(env: Env, now: Date) {
-  for (const message of await usageAlerts(env, now)) {
-    await sendWebhook(env, message)
   }
 }
 
