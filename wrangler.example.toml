@@ -7,16 +7,11 @@ kv_namespaces = [
 #    { binding = "PROFILES_CACHE", id = "" }, # (Optional) Used to reduce responses time
 ]
 
-# Daily token renewal, and the token refresh and usage check every 15 minutes
+# Daily token renewal, and the token refresh every 15 minutes
 # (must match QUARTER_HOUR_CRON in src/index.ts)
 [triggers]
 crons = ["0 12 * * *", "*/15 * * * *"]
 
-[vars]
-# (Optional) Account ID for the usage check, from `wrangler whoami`
-CF_ACCOUNT_ID = ""
-
 # Secrets are set with `wrangler secret put <NAME>`, never in this file:
 # ADMIN_TOKEN = ""    # (Required) Long random string protecting POST /admin/npsso
 # WEBHOOK_URL = ""    # (Optional) Webhook for expiry warnings and error alerts
-# CF_API_TOKEN = ""   # (Optional) API token with "Account Analytics: Read", for the usage check

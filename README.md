@@ -16,9 +16,7 @@ It lets the Darktide mod ProfilePictures show PSN avatars, alongside the [Steam]
 | `TOKEN_STORE` | KV namespace | yes | PSN access and refresh tokens, and the NPSSO they were exchanged from |
 | `PROFILES_CACHE` | KV namespace | no | Profile responses, cached for one hour |
 | `ADMIN_TOKEN` | secret | yes | Protects `POST /admin/npsso` (long random string) |
-| `WEBHOOK_URL` | secret | no | Expiry warnings, usage alerts and error alerts (Discord-compatible `{ "content": … }` payload) |
-| `CF_ACCOUNT_ID` | variable | no | Cloudflare account ID, for the usage alerts |
-| `CF_API_TOKEN` | secret | no | Cloudflare API token with the "Account Analytics: Read" permission, for the usage alerts |
+| `WEBHOOK_URL` | secret | no | Expiry warnings and error alerts (Discord-compatible `{ "content": … }` payload) |
 
 ## Installation
 
@@ -28,7 +26,6 @@ It lets the Darktide mod ProfilePictures show PSN avatars, alongside the [Steam]
 * _(Optional)_ Create a KV namespace named `PROFILES_CACHE` and add its id in the `wrangler.toml`
 * Set the admin token with `npx wrangler secret put ADMIN_TOKEN` (for example the output of `openssl rand -hex 32`)
 * _(Optional)_ Set the webhook with `npx wrangler secret put WEBHOOK_URL`
-* _(Optional)_ For the usage alerts, put your account ID (shown by `npx wrangler whoami`) in `CF_ACCOUNT_ID` in the `wrangler.toml`, create an API token with the "Account Analytics: Read" permission in the Cloudflare dashboard, and set it with `npx wrangler secret put CF_API_TOKEN`
 * Deploy to Workers with `npm run deploy`
 * Store the first NPSSO by following the [renewal routine](#renewal-routine-every-60-days)
 
@@ -99,13 +96,8 @@ Measured lifetimes, none of which is extended by using them:
   * when fewer than 7 days are left before the NPSSO expires, as a reminder to renew. Tokens stored before the worker kept the NPSSO use the refresh token's expiry instead, until the next `POST /admin/npsso`.
   * when the daily renewal fails
 * The 15-minute refresh posts to `WEBHOOK_URL` when it has failed 3 times in a row, and again once it works. The alert shows the `Server` and `Content-Type` of Sony's response: an HTML page from Sony's edge (e.g. `AkamaiGHost`) is a block on Sony's side that usually clears up by itself.
-* The same Cron Trigger reads today's usage from Cloudflare's GraphQL analytics API and posts to `WEBHOOK_URL`, once per day each:
-  * when fewer than 1,000 of the Workers Free plan's 100,000 daily requests are left
-  * when fewer than 150 of the 1,000 daily KV writes are left
-  * when the usage check itself fails, e.g. because of a wrong `CF_API_TOKEN`
-
-  Both limits count the whole Cloudflare account and reset at 00:00 UTC. The check is skipped without `CF_ACCOUNT_ID` and `CF_API_TOKEN`. Each run logs today's totals, visible with `npx wrangler tail`.
 * Any other unhandled error on a request is also posted to `WEBHOOK_URL`. A failed sign-in on a request is only logged, the 15-minute refresh reports it if it keeps failing.
+* The worker doesn't watch its Cloudflare usage. On Workers Paid, usage beyond the included amounts is billed rather than refused, and a spending limit or email alerts can be set under Billing > Spend Management in the Cloudflare dashboard.
 
 ## Renewal routine (every 60 days)
 
